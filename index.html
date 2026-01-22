@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CiteCase - Judgments, Library & News</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        :root {
+            --primary-black: #000000;
+            --accent-blue: #2563eb;
+            --surface-gray: #f9fafb;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #ffffff;
+            color: #111827;
+            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Overlays */
+        .splash-overlay, .lock-overlay {
+            position: fixed;
+            inset: 0;
+            background: white;
+            z-index: 9999;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: opacity 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .lock-overlay {
+            z-index: 9998;
+            display: none;
+        }
+
+        /* Loading Animation */
+        .loader-bar {
+            width: 280px;
+            height: 4px;
+            background: #f3f4f6;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 24px;
+        }
+
+        .loader-progress {
+            width: 0%;
+            height: 100%;
+            background: var(--primary-black);
+            transition: width 0.4s cubic-bezier(0.1, 0.7, 1.0, 0.1);
+        }
+
+        /* Search Cards */
+        .search-result-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border-left: 0px solid var(--primary-black);
+            user-select: text !important;
+        }
+
+        .search-result-card:hover {
+            transform: translateY(-2px);
+            border-left-width: 6px;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05);
+            background: #fafafa;
+        }
+
+        /* Highlight Styling */
+        mark {
+            background-color: #fde047;
+            color: #000;
+            padding: 0 2px;
+            border-radius: 2px;
+            font-weight: 600;
+        }
+
+        /* Layout Shifts */
+        #hero-container {
+            min-height: 65vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            transition: all 0.7s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        #hero-container.has-results {
+            min-height: 20vh;
+            padding-bottom: 1rem;
+            margin-top: 0;
+        }
+
+        /* Navigation Tabs */
+        .nav-tab {
+            position: relative;
+            padding: 0.75rem 1.25rem;
+            font-weight: 700;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.15em;
+            color: #9ca3af;
+            transition: all 0.3s;
+            cursor: pointer;
+            border-radius: 8px;
+        }
+
+        .nav-tab:hover {
+            color: #4b5563;
+            background: #f9fafb;
+        }
+
+        .nav-tab.active {
+            color: #000;
+            background: #f3f4f6;
+        }
+
+        /* Passcode Field */
+        .passcode-input {
+            letter-spacing: 0.8em;
+            text-align: center;
+            font-weight: 900;
+            border-bottom: 2px solid #e5e7eb;
+            transition: all 0.3s;
+        }
+        
+        .passcode-input:focus {
+            border-color: #000;
+            outline: none;
+            transform: scale(1.02);
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #ffffff; }
+        ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 10px; }
+        ::-webkit-scrollbar-thumb:hover { background: #d1d5db; }
+
+        .paragraph-content b { font-weight: 800; color: #000; }
+
+        #copyToast {
+            position: fixed;
+            bottom: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #000;
+            color: #fff;
+            padding: 10px 24px;
+            border-radius: 99px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+            z-index: 10000;
+            box-shadow: 0 10px 15px -3px rgba(0,0,0,0.2);
+        }
+        
+        .quick-cite-badge {
+            transition: all 0.2s;
+            border: 1px solid #f3f4f6;
+            background: #fff;
+            color: #6b7280;
+        }
+        
+        .quick-cite-badge:hover {
+            border-color: #000;
+            color: #000;
+            background: #fafafa;
+        }
+    </style>
+</head>
+<body class="bg-white">
+
+    <!-- Sync Splash Overlay -->
+    <div id="splash" class="splash-overlay">
+        <div class="flex flex-col items-center">
+            <div class="flex items-center gap-1 mb-6 select-none scale-125">
+                <span class="text-4xl font-black text-black tracking-tighter">Cite</span>
+                <span class="text-4xl font-black bg-black text-white px-2 py-0.5 rounded-lg tracking-tighter shadow-lg">Case</span>
+            </div>
+            <div id="status-text" class="text-gray-400 font-bold text-[10px] tracking-[0.3em] uppercase animate-pulse">Initializing Neural Link...</div>
+            <div id="loader-container" class="loader-bar">
+                <div id="progress" class="loader-progress"></div>
+            </div>
+            
+            <div id="error-ui" class="hidden flex flex-col items-center mt-8">
+                <div class="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
+                    <i class="fas fa-exclamation-triangle text-red-500 text-xl"></i>
+                </div>
+                <h2 class="text-lg font-bold mb-1 text-black">Sync Failure</h2>
+                <p id="error-message" class="text-xs text-gray-500 mb-6 text-center max-w-xs"></p>
+                <button onclick="location.reload()" class="bg-black text-white px-8 py-3 rounded-xl font-bold shadow-sm hover:scale-105 transition-all text-xs tracking-widest uppercase">
+                    Retry Synchronization
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Security Gate -->
+    <div id="lock-screen" class="lock-overlay">
+        <div class="flex flex-col items-center w-full max-w-xs px-6">
+            <div class="flex items-center gap-1 mb-16 select-none opacity-10">
+                <span class="text-2xl font-black text-black tracking-tighter">Cite</span>
+                <span class="text-2xl font-black bg-black text-white px-1.5 py-0.5 rounded-md tracking-tighter">Case</span>
+            </div>
+            <h2 class="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400 mb-8">Secure Access Required</h2>
+            <input type="password" id="passcodeField" maxlength="8" class="passcode-input w-full py-4 text-3xl placeholder-gray-100" autocomplete="off" autofocus placeholder="••••••••">
+            <div id="lockError" class="mt-8 text-red-500 text-[10px] font-black uppercase tracking-[0.3em] opacity-0 transition-opacity">Authentication Failed</div>
+            <p class="mt-12 text-[9px] text-gray-300 text-center leading-relaxed">System protected by CiteCase Identity Protocol. Contact admin for authorization.</p>
+        </div>
+    </div>
+
+    <div id="copyToast">Action Recorded</div>
+
+    <div id="app-content" class="min-h-screen flex flex-col opacity-0 pointer-events-none transition-opacity duration-1000">
+        <!-- Sticky Navigation -->
+        <nav class="sticky top-0 z-40 w-full bg-white/90 backdrop-blur-xl border-b border-gray-100">
+            <div class="max-w-7xl mx-auto px-4 flex justify-between items-center h-16">
+                <div class="hidden md:flex items-center gap-1 cursor-pointer select-none" onclick="location.reload()">
+                    <span class="text-xl font-black text-black tracking-tighter">Cite</span>
+                    <span class="text-xl font-black bg-black text-white px-1.5 py-0.5 rounded-md tracking-tighter">Case</span>
+                </div>
+                <div class="flex flex-1 justify-center gap-2">
+                    <button onclick="setView('judgments')" id="tab-judgments" class="nav-tab active">Judgments</button>
+                    <button onclick="setView('ebooks')" id="tab-ebooks" class="nav-tab">Library</button>
+                    <button onclick="setView('news')" id="tab-news" class="nav-tab">Legal News</button>
+                </div>
+                <div class="hidden md:block w-[100px]"></div> <!-- Spacer -->
+            </div>
+        </nav>
+
+        <!-- Main Hero / Search Area -->
+        <div id="hero-container">
+            <div id="hero-branding" class="flex flex-col items-center mb-12">
+                <div class="flex items-center gap-1 cursor-pointer select-none scale-110 md:scale-150 transition-transform hover:scale-[1.15]" onclick="location.reload()">
+                    <span class="text-5xl font-black text-black tracking-tighter">Cite</span>
+                    <span class="text-5xl font-black bg-black text-white px-3 py-1 rounded-2xl tracking-tighter shadow-xl">Case</span>
+                </div>
+            </div>
+
+            <div class="search-wrapper px-4 md:px-0 mx-auto w-full max-w-3xl">
+                <div class="relative group">
+                    <input type="text" id="searchInput" 
+                        placeholder="Search Citations, Names or Keywords" 
+                        class="w-full pl-14 pr-14 py-6 bg-white border-2 border-gray-100 rounded-[2rem] focus:ring-12 focus:ring-gray-50 focus:border-black outline-none transition-all text-xl shadow-sm hover:border-gray-200"
+                        spellcheck="false">
+                    <i class="fas fa-search absolute left-6 top-7 text-gray-300 text-xl group-focus-within:text-black transition-colors"></i>
+                    <button id="clearSearch" class="absolute right-6 top-7 text-gray-300 hover:text-black hidden" onclick="clearSearchInput()">
+                        <i class="fas fa-times-circle text-xl"></i>
+                    </button>
+                </div>
+
+                <div id="searchControls" class="mt-8 flex flex-col items-center gap-6">
+                    <div class="flex items-center justify-center gap-6 bg-gray-50/50 p-2 rounded-2xl border border-gray-100">
+                        <label class="flex items-center gap-2 cursor-pointer px-4 py-2 rounded-xl transition-all hover:bg-white group">
+                            <input type="radio" name="logic" value="and" checked class="w-4 h-4 accent-black">
+                            <span class="font-bold text-[10px] uppercase tracking-widest text-gray-500 group-hover:text-black">All Words</span>
+                        </label>
+                        <label class="flex items-center gap-2 cursor-pointer px-4 py-2 rounded-xl transition-all hover:bg-white group">
+                            <input type="radio" name="logic" value="exact" class="w-4 h-4 accent-black">
+                            <span class="font-bold text-[10px] uppercase tracking-widest text-gray-500 group-hover:text-black">Exact Phrase</span>
+                        </label>
+                    </div>
+                    
+                    <div id="quickCiteGroup" class="flex flex-wrap items-center justify-center gap-2 max-w-xl">
+                        <button onclick="quickSearch('2026 INSC ')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm">Latest SC 2026</button>
+                        <button onclick="quickSearch('S.C.R.')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm">SCR</button>
+                        <button onclick="topicSearch('ILR Kerala')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm">ILR Kerala</button>
+                    </div>
+
+                    <div id="libraryQuickGroup" class="hidden flex-wrap items-center justify-center gap-2">
+                         <button onclick="topicSearch('Constitution')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm">Constitution</button>
+                         <button onclick="topicSearch('Criminal')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm bg-blue-50/50 text-blue-600 border-blue-100">Criminal Statues</button>
+                         <button onclick="topicSearch('Taxation')" class="quick-cite-badge px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-wider shadow-sm">Tax Law</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="statsWrapper" class="flex flex-col items-center mt-12 mb-8">
+                <div id="initialStats" class="text-gray-300 text-[9px] font-black uppercase tracking-[0.4em] text-center">
+                    Connecting to Archives...
+                </div>
+                <div id="heroNotebookLink" class="mt-8 opacity-0 transition-opacity duration-1000">
+                    <a href="https://notebooklm.google.com/notebook/b451a149-6b7c-44da-96f0-bd946ea69b31" target="_blank" class="flex items-center gap-3 bg-white hover:bg-black hover:text-white text-gray-400 px-8 py-3 rounded-full text-[10px] font-black uppercase tracking-[0.2em] transition-all border border-gray-100 shadow-sm">
+                        <i class="fas fa-brain animate-pulse"></i> Intelligent AI Workspace
+                    </a>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Display -->
+        <div id="results-wrapper" class="hidden animate-in fade-in duration-500">
+            <div class="max-w-5xl mx-auto px-6 mb-10 flex flex-col md:flex-row justify-between items-center gap-4 text-[10px] text-gray-400 font-bold uppercase tracking-[0.2em] border-b border-gray-100 pb-6">
+                <div class="flex items-center gap-6">
+                    <div id="statsCount" class="bg-gray-50 px-3 py-1 rounded text-black">Matches: 0</div>
+                    <button id="copyAllBtn" onclick="copyAllResults()" class="flex items-center gap-2 hover:text-black transition-colors">
+                        <i class="fas fa-layer-group"></i> Copy Results
+                    </button>
+                </div>
+                <div id="searchSpeed" class="text-gray-200 font-mono tracking-normal text-[9px]"></div>
+            </div>
+
+            <main id="resultsList" class="max-w-5xl mx-auto px-6 space-y-8 pb-32">
+                <!-- Results populated by JS -->
+            </main>
+        </div>
+    </div>
+
+    <!-- Persistent Footer -->
+    <footer class="fixed bottom-0 w-full bg-white/95 backdrop-blur-md border-t border-gray-50 py-4 px-8 flex flex-col md:flex-row justify-between items-center gap-4 text-[9px] text-gray-300 font-black uppercase tracking-[0.3em] z-50">
+        <div class="flex items-center gap-8">
+            <span class="text-gray-400">CiteCase Protocol &copy; 2026</span>
+            <div class="flex gap-4">
+                <a href="#" class="hover:text-black">Privacy</a>
+                <a href="#" class="hover:text-black">Legal</a>
+            </div>
+        </div>
+        <div class="flex items-center gap-8">
+            <a href="https://tally.so/r/rjaxB5" target="_blank" class="hover:text-red-500 transition-colors flex items-center gap-2">
+                <i class="fas fa-bug"></i> Report Fault
+            </a>
+            <span class="text-gray-100">|</span>
+            <div class="flex items-center gap-2">
+                <div class="w-1.5 h-1.5 bg-green-500 rounded-full animate-pulse"></div>
+                System Active
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // Data Sources
+        const SOURCES = [
+            "https://raw.githubusercontent.com/citecase/I/refs/heads/main/ilr.md"
+        ];
+        const EBOOK_SOURCE = "https://raw.githubusercontent.com/citecase/library/refs/heads/main/ebooks.md";
+        const NEWS_SOURCE = "https://raw.githubusercontent.com/citecase/I/refs/heads/main/news.md";
+        const FEEDBACK_URL = "https://tally.so/r/rjaxB5";
+        
+        let judgmentData = [];
+        let ebookData = [];
+        let newsData = [];
+        let currentView = 'judgments'; 
+        let currentResults = [];
+
+        const getEl = (id) => document.getElementById(id);
+
+        // Security logic
+        function getPasscode() {
+            const now = new Date();
+            const d = String(now.getDate()).padStart(2, '0');
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const y = String(now.getFullYear());
+            return `${d}${m}${y}`; // Today's date in DDMMYYYY format
+        }
+
+        function setupPasscode() {
+            const field = getEl('passcodeField');
+            const error = getEl('lockError');
+            const target = getPasscode();
+
+            field.addEventListener('input', (e) => {
+                error.style.opacity = '0';
+                if (e.target.value.length === 8) {
+                    if (e.target.value === target) {
+                        unlockApp();
+                    } else {
+                        error.style.opacity = '1';
+                        field.value = '';
+                        // Haptic feedback if available
+                        if (window.navigator && window.navigator.vibrate) navigator.vibrate(200);
+                    }
+                }
+            });
+        }
+
+        function unlockApp() {
+            const lock = getEl('lock-screen');
+            const content = getEl('app-content');
+            lock.style.opacity = '0';
+            setTimeout(() => {
+                lock.style.display = 'none';
+                content.classList.remove('pointer-events-none');
+                content.style.opacity = '1';
+                getEl('searchInput').focus();
+            }, 600);
+        }
+
+        // View Controller
+        function setView(view) {
+            currentView = view;
+            const input = getEl('searchInput');
+            const citeGroup = getEl('quickCiteGroup');
+            const libGroup = getEl('libraryQuickGroup');
+            const copyBtn = getEl('copyAllBtn');
+
+            document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+            getEl(`tab-${view}`).classList.add('active');
+            
+            input.value = '';
+            clearSearchInput();
+            
+            if (view === 'judgments') {
+                input.placeholder = "Search Judgments, Citations or Case Names";
+                citeGroup.classList.remove('hidden');
+                citeGroup.classList.add('flex');
+                libGroup.classList.add('hidden');
+                copyBtn.classList.remove('hidden');
+            } else if (view === 'ebooks') {
+                input.placeholder = "Explore Law Library Titles & References";
+                citeGroup.classList.add('hidden');
+                libGroup.classList.remove('hidden');
+                libGroup.classList.add('flex');
+                copyBtn.classList.add('hidden');
+            } else {
+                input.placeholder = "Track Real-time Legal Developments";
+                citeGroup.classList.add('hidden');
+                libGroup.classList.add('hidden');
+                copyBtn.classList.add('hidden');
+                
+                if (newsData.length > 0) {
+                    performSearch(); // Refresh with news view
+                }
+            }
+            
+            resetResultsLayout();
+            updateStatsCount();
+        }
+
+        function resetResultsLayout() {
+            getEl('hero-container').classList.remove('has-results');
+            getEl('results-wrapper').classList.add('hidden');
+            getEl('statsWrapper').classList.remove('hidden');
+            getEl('hero-branding').classList.remove('hidden');
+        }
+
+        function updateStatsCount() {
+            const stats = getEl('initialStats');
+            if (currentView === 'judgments') {
+                stats.innerText = `${judgmentData.length.toLocaleString()} Judgments Indexed Across All Chambers`;
+            } else if (currentView === 'ebooks') {
+                stats.innerText = `${ebookData.length.toLocaleString()} Volumes Available in Digital Library`;
+            } else {
+                stats.innerText = `${newsData.length.toLocaleString()} News Archives Processed Today`;
+            }
+        }
+
+        // Search Mechanics
+        function clearSearchInput() {
+            const input = getEl('searchInput');
+            input.value = '';
+            getEl('clearSearch').classList.add('hidden');
+            resetResultsLayout();
+        }
+
+        function performSearch() {
+            const input = getEl('searchInput');
+            const queryRaw = input.value.toLowerCase();
+            const queryTrimmed = queryRaw.trim();
+            const logic = document.querySelector('input[name="logic"]:checked').value;
+            const startTime = performance.now();
+
+            // Clear button visibility
+            if (queryTrimmed.length > 0) getEl('clearSearch').classList.remove('hidden');
+            else getEl('clearSearch').classList.add('hidden');
+
+            // Threshold checking
+            if (queryTrimmed.length < (currentView === 'ebooks' ? 2 : 3)) {
+                if (currentView === 'news' && queryTrimmed.length === 0) {
+                    showDefaultNews();
+                } else {
+                    resetResultsLayout();
+                }
+                return;
+            }
+
+            getEl('hero-container').classList.add('has-results');
+            getEl('results-wrapper').classList.remove('hidden');
+            getEl('statsWrapper').classList.add('hidden');
+            getEl('hero-branding').classList.add('hidden');
+
+            let pool = (currentView === 'judgments') ? judgmentData : (currentView === 'ebooks' ? ebookData : newsData);
+            const terms = queryTrimmed.split(/\s+/).filter(t => t.length > 0);
+
+            const scoredPool = pool.map(doc => {
+                const searchString = currentView === 'ebooks' 
+                    ? `${doc.title}`.toLowerCase()
+                    : `${doc.title} ${doc.citation || ''} ${(doc.paragraphs || []).join(' ')}`.toLowerCase();
+                
+                let matchCount = 0;
+                if (logic === 'exact') {
+                    if (searchString.includes(queryTrimmed)) matchCount = 100;
+                } else {
+                    const found = terms.filter(t => searchString.includes(t));
+                    if (found.length === terms.length) matchCount = found.length;
+                }
+
+                return { ...doc, matchCount };
+            });
+
+            currentResults = scoredPool.filter(doc => doc.matchCount > 0);
+
+            // Sorting: Match count first, then date/citation for judgments
+            currentResults.sort((a, b) => {
+                if (b.matchCount !== a.matchCount) return b.matchCount - a.matchCount;
+                if (currentView === 'judgments') {
+                    const extractYear = (c) => parseInt(c.match(/\b202[4-6]\b/)?.[0] || 0);
+                    const extractNum = (c) => parseInt(c.match(/INSC\s+(\d+)/i)?.[1] || 0);
+                    const yearA = extractYear(a.citation), yearB = extractYear(b.citation);
+                    if (yearA !== yearB) return yearB - yearA;
+                    return extractNum(b.citation) - extractNum(a.citation);
+                }
+                return a.title.localeCompare(b.title);
+            });
+
+            renderResults(currentResults, queryTrimmed);
+            getEl('statsCount').innerText = `Displaying ${currentResults.length} Matches`;
+            getEl('searchSpeed').innerText = `Engine Latency: ${(performance.now() - startTime).toFixed(2)}ms`;
+        }
+
+        function showDefaultNews() {
+            getEl('hero-container').classList.add('has-results');
+            getEl('results-wrapper').classList.remove('hidden');
+            getEl('statsWrapper').classList.add('hidden');
+            getEl('hero-branding').classList.add('hidden');
+            renderResults(newsData.slice(0, 50), "");
+            getEl('statsCount').innerText = `Latest ${newsData.length} Headlines`;
+        }
+
+        // Parsing Utilities
+        function parseWikiMarkdown(markdown) {
+            const lines = markdown.split('\n');
+            const entries = [];
+            let currentEntry = null;
+            const linkRegex = /\[(.*?)\]\((https?:\/\/.*?)\)/;
+
+            lines.forEach(line => {
+                const trimmed = line.trim();
+                if (!trimmed) return;
+                const match = trimmed.match(linkRegex);
+                
+                if (match) {
+                    if (currentEntry) entries.push(currentEntry);
+                    const label = match[1].replace(/\*\*/g, '').replace(/#/g, '').trim();
+                    const url = match[2];
+                    const citeRegex = /(202[4-6]\s+INSC\s+\d+)/i;
+                    const citeMatch = label.match(citeRegex);
+                    
+                    let citation = "Neutral Citation N/A", title = label;
+                    if (citeMatch) {
+                        citation = citeMatch[1];
+                        title = label.replace(citation, '').replace(/^\s*-\s*/, '').replace(/\s*-\s*$/, '').trim();
+                    } else {
+                        const parts = label.split(' - ');
+                        if (parts.length > 1) { title = parts[0].trim(); citation = parts.slice(1).join(' - ').trim(); }
+                    }
+                    currentEntry = { id: Math.random(), title, citation, link: url, paragraphs: [] };
+                } else if (currentEntry) {
+                    if (!/^[-*_=]{3,}$/.test(trimmed)) currentEntry.paragraphs.push(trimmed);
+                }
+            });
+            if (currentEntry) entries.push(currentEntry);
+            return entries;
+        }
+
+        function parseSimpleMarkdown(markdown) {
+            const entries = [];
+            const linkRegex = /\[(.*?)\]\((https?:\/\/.*?)\)/g;
+            let match;
+            while ((match = linkRegex.exec(markdown)) !== null) {
+                const title = match[1].replace(/\*\*/g, '').trim();
+                const link = match[2].trim();
+                if (title && link) entries.push({ title, link });
+            }
+            return entries;
+        }
+
+        // Initialization
+        async function init() {
+            try {
+                const cb = `?t=${Date.now()}`;
+                
+                updateProgress(10, "Accessing Judgment Repository...");
+                let jPool = [];
+                for (const src of SOURCES) {
+                    try {
+                        const res = await fetch(`${src}${cb}`);
+                        if (res.ok) jPool = jPool.concat(parseWikiMarkdown(await res.text()));
+                    } catch (e) { console.warn("Source bypassed:", src); }
+                }
+                judgmentData = jPool;
+
+                updateProgress(50, "Indexing Library Catalog...");
+                const libRes = await fetch(`${EBOOK_SOURCE}${cb}`);
+                if (libRes.ok) ebookData = parseSimpleMarkdown(await libRes.text());
+
+                updateProgress(80, "Polling Legal News Feeds...");
+                const newsRes = await fetch(`${NEWS_SOURCE}${cb}`);
+                if (newsRes.ok) newsData = parseWikiMarkdown(await newsRes.text());
+
+                updateProgress(100, "Secure Connection Established");
+                
+                setTimeout(() => {
+                    getEl('splash').style.opacity = '0';
+                    setTimeout(() => {
+                        getEl('splash').style.display = 'none';
+                        updateStatsCount();
+                        getEl('heroNotebookLink').style.opacity = '1';
+                        getEl('lock-screen').style.display = 'flex';
+                        setupPasscode();
+                    }, 600);
+                }, 500);
+
+            } catch (err) {
+                getEl('status-text').classList.add('hidden');
+                getEl('loader-container').classList.add('hidden');
+                getEl('error-ui').classList.remove('hidden');
+                getEl('error-message').innerText = err.message;
+            }
+        }
+
+        function updateProgress(val, txt) {
+            getEl('progress').style.width = val + '%';
+            getEl('status-text').innerText = txt;
+        }
+
+        // Formatting & UI
+        function highlight(text, query) {
+            if (!text || !query) return text || "";
+            let safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            const terms = query.split(/\s+/).filter(t => t.length > 2).sort((a,b)=>b.length-a.length);
+            if (terms.length === 0) return safe;
+            const regex = new RegExp(`(${terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`, 'gi');
+            return safe.replace(regex, '<mark>$1</mark>');
+        }
+
+        function renderResults(data, query) {
+            const list = getEl('resultsList');
+            if (data.length === 0) {
+                list.innerHTML = `<div class="py-32 text-center opacity-40"><p class="text-[10px] font-black uppercase tracking-[0.4em]">Zero Results Found</p></div>`;
+                return;
+            }
+
+            if (currentView === 'judgments' || currentView === 'news') {
+                list.innerHTML = data.map(doc => `
+                    <div class="search-result-card bg-white p-8 rounded-3xl border border-gray-100 shadow-sm relative overflow-hidden">
+                        <div class="flex flex-col md:flex-row md:items-start justify-between gap-6">
+                            <div class="flex-1">
+                                <div class="text-[8px] font-black text-blue-500 uppercase tracking-[0.3em] mb-3">
+                                    ${currentView === 'judgments' ? 'Supreme Court Archive' : 'Legal Intelligence'}
+                                </div>
+                                <h3 class="text-xl md:text-2xl font-black text-black leading-tight mb-3 tracking-tight">${highlight(doc.title, query)}</h3>
+                                <div class="flex items-center gap-3">
+                                    <span class="text-[10px] font-mono text-gray-400 font-bold bg-gray-50 px-2 py-0.5 rounded">${highlight(doc.citation, query)}</span>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2 shrink-0">
+                                <button onclick="copyToClipboard('${doc.title.replace(/'/g, "\\'")}')" class="flex items-center justify-center bg-gray-50 hover:bg-black hover:text-white text-gray-400 w-12 h-12 rounded-2xl transition-all border border-gray-100" title="Copy metadata">
+                                    <i class="fas fa-fingerprint"></i>
+                                </button>
+                                <a href="${doc.link}" target="_blank" class="flex items-center justify-center gap-3 bg-black hover:bg-gray-800 text-white px-6 py-3.5 rounded-2xl text-[10px] font-black tracking-[0.1em] transition-all shadow-lg">
+                                    ${currentView === 'news' ? '<i class="fas fa-paper-plane"></i> DISPATCH' : '<i class="fas fa-file-contract"></i> SOURCE PDF'}
+                                </a>
+                            </div>
+                        </div>
+                        <div class="mt-6 pt-6 border-t border-gray-50 space-y-4">
+                            ${(doc.paragraphs || []).map(p => `<p class="paragraph-content text-[15px] text-gray-500 leading-relaxed">${highlight(p, query)}</p>`).join('')}
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                list.innerHTML = data.map(book => `
+                    <div class="search-result-card bg-white p-7 rounded-3xl border border-gray-100 shadow-sm">
+                        <div class="flex items-center justify-between gap-6">
+                            <div class="flex-1">
+                                <div class="text-[8px] font-black text-blue-600 uppercase tracking-[0.3em] mb-2">Library Asset</div>
+                                <h3 class="text-lg font-bold text-black tracking-tight leading-tight">${highlight(book.title, query)}</h3>
+                            </div>
+                            <a href="${book.link}" target="_blank" class="flex items-center justify-center gap-3 bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-2xl text-[10px] font-black tracking-widest transition-all shadow-md">
+                                <i class="fas fa-book-reader"></i> READ
+                            </a>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Global Actions
+        window.copyToClipboard = (text) => {
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            const toast = getEl('copyToast');
+            toast.style.visibility = 'visible';
+            toast.style.opacity = '1';
+            setTimeout(() => { toast.style.opacity = '0'; setTimeout(()=>toast.style.visibility='hidden', 300); }, 2000);
+        };
+
+        window.copyAllResults = () => {
+            if (currentResults.length === 0) return;
+            const text = currentResults.map(r => `${r.title}\n${r.citation}\n${(r.paragraphs || []).join('\n')}`).join('\n\n---\n\n');
+            window.copyToClipboard(text);
+        };
+
+        window.quickSearch = (val) => {
+            const input = getEl('searchInput');
+            const exact = document.querySelector('input[name="logic"][value="exact"]');
+            if (exact) exact.checked = true;
+            input.value = val;
+            performSearch();
+        };
+
+        window.topicSearch = (val) => {
+            const input = getEl('searchInput');
+            const and = document.querySelector('input[name="logic"][value="and"]');
+            if (and) and.checked = true;
+            input.value = val;
+            performSearch();
+        };
+
+        getEl('searchInput').addEventListener('input', performSearch);
+        document.querySelectorAll('input[name="logic"]').forEach(r => r.addEventListener('change', performSearch));
+        
+        // Start App
+        window.onload = init;
+    </script>
+</body>
+</html>
